@@ -1,0 +1,195 @@
+{
+  "best_model": "XGBoost (Class Weighted)",
+  "optimal_threshold": 0.57,
+  "test_metrics": {
+    "roc_auc": 0.841,
+    "pr_auc": 0.6507,
+    "f1": 0.6329,
+    "precision": 0.5651,
+    "recall": 0.7193,
+    "accuracy": 0.7786,
+    "threshold": 0.57,
+    "confusion_matrix": [
+      [
+        828,
+        207
+      ],
+      [
+        105,
+        269
+      ]
+    ]
+  },
+  "cv_leaderboard": [
+    {
+      "model": "XGBoost (Class Weighted)",
+      "roc_auc": 0.8454,
+      "pr_auc": 0.6558,
+      "f1": 0.6399,
+      "precision": 0.5803,
+      "recall": 0.713,
+      "accuracy": 0.787,
+      "threshold": 0.57,
+      "confusion_matrix": [
+        [
+          3368,
+          771
+        ],
+        [
+          429,
+          1066
+        ]
+      ]
+    },
+    {
+      "model": "Logistic Regression + SMOTE",
+      "roc_auc": 0.8436,
+      "pr_auc": 0.657,
+      "f1": 0.6354,
+      "precision": 0.563,
+      "recall": 0.7291,
+      "accuracy": 0.778,
+      "threshold": 0.58,
+      "confusion_matrix": [
+        [
+          3293,
+          846
+        ],
+        [
+          405,
+          1090
+        ]
+      ]
+    },
+    {
+      "model": "XGBoost + SMOTE",
+      "roc_auc": 0.843,
+      "pr_auc": 0.6492,
+      "f1": 0.6369,
+      "precision": 0.5592,
+      "recall": 0.7398,
+      "accuracy": 0.7762,
+      "threshold": 0.38,
+      "confusion_matrix": [
+        [
+          3267,
+          872
+        ],
+        [
+          389,
+          1106
+        ]
+      ]
+    },
+    {
+      "model": "Random Forest + SMOTE",
+      "roc_auc": 0.8426,
+      "pr_auc": 0.6453,
+      "f1": 0.6333,
+      "precision": 0.5888,
+      "recall": 0.6849,
+      "accuracy": 0.7895,
+      "threshold": 0.52,
+      "confusion_matrix": [
+        [
+          3424,
+          715
+        ],
+        [
+          471,
+          1024
+        ]
+      ]
+    },
+    {
+      "model": "HistGradientBoosting (Balanced)",
+      "roc_auc": 0.841,
+      "pr_auc": 0.645,
+      "f1": 0.6363,
+      "precision": 0.5617,
+      "recall": 0.7338,
+      "accuracy": 0.7774,
+      "threshold": 0.53,
+      "confusion_matrix": [
+        [
+          3283,
+          856
+        ],
+        [
+          398,
+          1097
+        ]
+      ]
+    }
+  ],
+  "feature_importances": [
+    {
+      "feature": "contract_months",
+      "importance": 0.1869
+    },
+    {
+      "feature": "Contract_Month-to-month",
+      "importance": 0.1185
+    },
+    {
+      "feature": "has_fiber",
+      "importance": 0.0833
+    },
+    {
+      "feature": "InternetService_Fiber optic",
+      "importance": 0.0826
+    },
+    {
+      "feature": "OnlineSecurity_No",
+      "importance": 0.0496
+    },
+    {
+      "feature": "TechSupport_No",
+      "importance": 0.0394
+    },
+    {
+      "feature": "StreamingMovies_Yes",
+      "importance": 0.0274
+    },
+    {
+      "feature": "PaymentMethod_Electronic check",
+      "importance": 0.0272
+    },
+    {
+      "feature": "is_new_customer",
+      "importance": 0.0253
+    },
+    {
+      "feature": "Contract_Two year",
+      "importance": 0.0201
+    },
+    {
+      "feature": "is_electronic_check",
+      "importance": 0.0152
+    },
+    {
+      "feature": "tenure",
+      "importance": 0.0145
+    },
+    {
+      "feature": "Partner_Yes",
+      "importance": 0.012
+    },
+    {
+      "feature": "OnlineBackup_No",
+      "importance": 0.012
+    },
+    {
+      "feature": "StreamingTV_No",
+      "importance": 0.0119
+    }
+  ],
+  "dataset_summary": {
+    "total_customers": 7043,
+    "train_rows": 5634,
+    "test_rows": 1409,
+    "churn_rate": 0.2654,
+    "avg_monthly_charges": 64.76,
+    "median_tenure": 29
+  }
+}
