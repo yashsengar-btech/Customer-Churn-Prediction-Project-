@@ -1,58 +1,95 @@
-# Telco Customer Churn Prediction & Retention Dashboard
+# Telco Customer Churn Prediction & Retention Analytics
 
-## Overview
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![scikit-learn](https://img.shields.io/badge/scikit--learn-1.5%2B-F7931E?logo=scikit-learn&logoColor=white)
+![XGBoost](https://img.shields.io/badge/XGBoost-2.1%2B-189FDD)
+![Streamlit](https://img.shields.io/badge/Streamlit-Dashboard-FF4B4B?logo=streamlit&logoColor=white)
+![Tests](https://img.shields.io/badge/pytest-4%2F4%20passing-10B981)
 
-Customer retention is critical for subscription and telecom-style businesses, where acquiring new customers costs significantly more than retaining existing ones. This project implements a complete, leak-free end-to-end machine learning workflow—from raw IBM Telco Customer Churn data ingestion and cleaning, through domain feature engineering, imbalance-aware model benchmarking, and threshold optimization, to an interactive **Streamlit** dashboard for single-customer risk scoring, batch CSV scoring, and retention analytics.
-
----
-
-## Key Use Cases
-
-1. **Proactive Retention & CRM Outreach**: Score active subscribers and segment them into **High Risk** ($\ge 65\%$), **Medium Risk** ($35\%\text{–}65\%$), and **Low Risk** ($< 35\%$) tiers so retention teams can prioritize outreach before cancellation.
-2. **Early-Lifecycle Onboarding Interventions**: Detect new customers (`tenure <= 12` months) on month-to-month plans who lack security/support add-ons and trigger targeted 90-day onboarding check-ins or contract-upgrade incentives.
-3. **Billing & Bundle Optimization**: Flag high-monthly-charge or manual electronic-check subscribers and surface tailored retention actions (e.g., autopay incentives, security/tech-support trial bundles, or multi-service discounts).
-4. **Batch Portfolio Auditing**: Upload a CSV of customer accounts in the Streamlit app to score the entire base, filter flagged churners, inspect risk-tier distributions, and export prioritized call lists.
+An end-to-end, production-structured machine learning pipeline and interactive **Streamlit** decision-support dashboard that predicts telecom customer churn, explains key risk drivers, and recommends targeted retention actions.
 
 ---
 
-## Dataset Summary
+## Table of Contents
+
+- [Business Context & Problem Statement](#business-context--problem-statement)
+- [System Architecture](#system-architecture)
+- [Dataset & Exploratory Insights](#dataset--exploratory-insights)
+- [Feature Engineering & Leakage Prevention](#feature-engineering--leakage-prevention)
+- [Model Benchmarking & Evaluation](#model-benchmarking--evaluation)
+- [Key Churn Drivers & Business Recommendations](#key-churn-drivers--business-recommendations)
+- [Interactive Streamlit Application](#interactive-streamlit-application)
+- [Project Structure](#project-structure)
+- [Quickstart](#quickstart)
+- [Future Enhancements](#future-enhancements)
+
+---
+
+## Business Context & Problem Statement
+
+In subscription and telecom businesses, **acquiring a new customer is significantly more expensive than retaining an existing one**. In the IBM Telco dataset, **26.54%** of customers churned—creating substantial recurring revenue loss.
+
+**Objective:** Build a leak-free ML workflow that:
+1. Accurately ranks customers by churn probability (`ROC-AUC = 0.8410` on held-out test data).
+2. Tunes the decision threshold (`0.57`) to prioritize **churn recall (`71.93%`)** over raw accuracy.
+3. Translates model predictions into **Low / Medium / High Risk** tiers, human-readable **risk drivers**, and **actionable retention playbooks** inside a user-facing web app.
+
+---
+
+## System Architecture
+
+```mermaid
+flowchart LR
+    A["Raw IBM Telco CSV<br/>(7,043 rows, 21 cols)"] --> B["Data Cleaning<br/>(src/data_prep.py)"]
+    B --> C["Stratified 80/20 Split<br/>(5,634 Train / 1,409 Test)"]
+    C --> D["TelcoFeatureEngineer<br/>(src/features.py)"]
+    D --> E["ColumnTransformer<br/>(Scale + One-Hot Encode)"]
+    E --> F["5-Fold Stratified CV<br/>& Threshold Tuning<br/>(src/train.py)"]
+    F --> G["churn_pipeline.joblib<br/>& metadata.json"]
+    G --> H["Streamlit Dashboard<br/>Single & Batch Scoring<br/>(app.py / src/predict.py)"]
+```
+
+---
+
+## Dataset & Exploratory Insights
 
 - **Source**: IBM Telco Customer Churn (`data/raw/telco_customer_churn.csv`)
-- **Total Records**: `7,043` customers (`5,634` training / `1,409` held-out test via 80/20 stratified split)
-- **Overall Churn Rate**: `26.54%` (`1,869` churned vs. `5,174` retained)
-- **Average Monthly Charges**: `$64.76`
-- **Median Tenure**: `29` months
+- **Size**: `7,043` customers (`5,174` retained / `1,869` churned; `26.54%` positive class)
+- **Billing Profile**: Average monthly charge `$64.76`, median tenure `29` months
+- **Data Quality Fixes**:
+  - Coerced `TotalCharges` from string to float and resolved `11` zero-tenure rows with blank `TotalCharges` to `0.0`.
+  - Stripped whitespace across categorical fields, deduplicated by `customerID`, and encoded `SeniorCitizen` and `Churn` cleanly.
+
+![Exploratory Churn Overview](reports/figures/eda_churn_overview.png)
 
 ---
 
-## How It Works (End-to-End Architecture)
+## Feature Engineering & Leakage Prevention
 
-### 1. Data Ingestion & Cleaning (`src/data_prep.py`)
-- **`fetch_dataset` & `load_raw_data`**: Downloads and caches the IBM Telco dataset locally and validates all 19 input feature columns.
-- **`clean_data`**:
-  - Strips leading/trailing whitespace from string columns and deduplicates by `customerID`.
-  - Coerces `tenure`, `MonthlyCharges`, and `TotalCharges` to numeric types.
-  - Handles the 11 zero-tenure records where `TotalCharges` is blank (`" "`) by setting `TotalCharges = 0.0` (and falling back to `tenure * MonthlyCharges` for any other missing values).
-  - Normalizes `SeniorCitizen` and target `Churn` (`Yes`/`No` $\rightarrow$ `1`/`0`).
-- **`split_train_test`**: Performs a stratified 80/20 split **before** any statistical imputation, scaling, encoding, or resampling to prevent data leakage.
+### Zero-Leakage Design
+1. **Stratified Train/Test Split First**: Splitting (`80/20`, `random_state=42`) occurs *before* any imputation, scaling, encoding, or SMOTE resampling.
+2. **In-Pipeline Transformers**: `TelcoFeatureEngineer` and `ColumnTransformer` (`SimpleImputer` + `StandardScaler` + `OneHotEncoder`) are encapsulated inside `imblearn.pipeline.Pipeline`, ensuring fold-isolated fitting during cross-validation and identical transformations at inference time.
 
-### 2. Feature Engineering & Preprocessing (`src/features.py`)
-- **`TelcoFeatureEngineer`** (custom scikit-learn transformer) derives domain features inside the pipeline:
-  - `num_services`: Total count of active add-on services (`PhoneService`, `MultipleLines`, `OnlineSecurity`, `OnlineBackup`, `DeviceProtection`, `TechSupport`, `StreamingTV`, `StreamingMovies`).
-  - `has_internet`, `has_fiber`: Indicators for internet subscription and Fiber optic service.
-  - `has_security_or_support`: Whether the customer subscribes to `OnlineSecurity` or `TechSupport`.
-  - `has_auto_payment`, `is_electronic_check`: Billing automation vs. manual electronic check indicators.
-  - `is_new_customer`: Early-tenure indicator (`tenure <= 12`).
-  - `contract_months`: Numeric contract commitment (`1`, `12`, or `24` months).
-  - `avg_monthly_spend` & `charge_growth_ratio`: Historical average monthly spend and ratio of current `MonthlyCharges` to historical average.
-  - `family_ties`: Combined count of `Partner` and `Dependents`.
-  - `tenure_group`: Categorical tenure bucket (`0-12m`, `13-24m`, `25-48m`, `49m+`).
-- **`build_preprocessor`**: `ColumnTransformer` applying median imputation + `StandardScaler` to numeric features and most-frequent imputation + `OneHotEncoder(handle_unknown="ignore")` to categorical features.
+### Engineered Domain Features (`src/features.py`)
 
-### 3. Model Benchmarking & Threshold Tuning (`src/train.py`)
-Five candidate `imblearn` pipelines are evaluated with **5-fold `StratifiedKFold`** cross-validation on the training set. Out-of-fold probabilities are used to tune the classification threshold maximizing F1 score, and the top model by CV ROC-AUC is refit on the full training set and evaluated on the held-out test set.
+| Feature | Definition | Business Intuition |
+| :--- | :--- | :--- |
+| `contract_months` | Numeric commitment (`1`, `12`, `24`) | Captures switching friction across contract terms |
+| `num_services` | Count of active add-on services (`0`–`8`) | Higher product stickiness reduces churn propensity |
+| `has_fiber` / `has_internet` | Fiber optic & internet service indicators | Captures elevated churn observed in Fiber optic plans |
+| `has_security_or_support` | `OnlineSecurity == "Yes"` or `TechSupport == "Yes"` | Value-added support/security lowers cancellation risk |
+| `has_auto_payment` / `is_electronic_check` | Automatic billing vs. manual electronic check | Manual billing correlates with higher churn |
+| `is_new_customer` / `tenure_group` | `tenure <= 12` and lifecycle buckets (`0-12m` .. `49m+`) | Early-lifecycle customers exhibit highest churn |
+| `avg_monthly_spend` & `charge_growth_ratio` | Historical spend & current-to-historical ratio | Detects recent bill increases relative to baseline |
+| `family_ties` | `(Partner == "Yes") + (Dependents == "Yes")` | Household-linked accounts tend to be more stable |
 
-#### 5-Fold Cross-Validation Leaderboard (`reports/metrics.json`)
+---
+
+## Model Benchmarking & Evaluation
+
+Five candidate pipelines were benchmarked using **5-fold `StratifiedKFold`** cross-validation, comparing **SMOTE oversampling** against **native class weighting**. Out-of-fold probabilities were used to tune the F1-optimal probability threshold.
+
+### 5-Fold Cross-Validation Leaderboard
 
 | Model | CV ROC-AUC | CV PR-AUC | CV F1 | Precision | Recall | Tuned Threshold |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -62,30 +99,37 @@ Five candidate `imblearn` pipelines are evaluated with **5-fold `StratifiedKFold
 | Random Forest + SMOTE | 0.8426 | 0.6453 | 0.6333 | **0.5888** | 0.6849 | 0.52 |
 | HistGradientBoosting (Balanced) | 0.8410 | 0.6450 | 0.6363 | 0.5617 | 0.7338 | 0.53 |
 
-#### Held-Out Test Set Performance (`XGBoost (Class Weighted)`, Threshold = `0.57`)
-- **ROC-AUC**: `0.8410`
-- **PR-AUC**: `0.6507`
-- **F1 Score**: `0.6329`
-- **Recall**: `0.7193` (captures ~72% of actual churners)
-- **Precision**: `0.5651`
-- **Accuracy**: `0.7786`
+### Held-Out Test Set Performance (`XGBoost (Class Weighted)`, Threshold = `0.57`)
 
-#### Top Churn Drivers (Normalized Feature Importance)
-1. `contract_months` (`0.1869`) & `Contract_Month-to-month` (`0.1185`)
-2. `has_fiber` (`0.0833`) & `InternetService_Fiber optic` (`0.0826`)
-3. `OnlineSecurity_No` (`0.0496`) & `TechSupport_No` (`0.0394`)
-4. `StreamingMovies_Yes` (`0.0274`) & `PaymentMethod_Electronic check` (`0.0272`)
-5. `is_new_customer` (`0.0253`) & `Contract_Two year` (`0.0201`)
+| ROC-AUC | PR-AUC | F1 Score | Recall | Precision | Accuracy |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| **0.8410** | **0.6507** | **0.6329** | **0.7193** | **0.5651** | **0.7786** |
 
-### 4. Inference & Explainability (`src/predict.py`)
-- **`predict_single`**: Cleans an individual customer payload, computes churn probability, applies the selected decision threshold, assigns a risk tier (`Low Risk`, `Medium Risk`, `High Risk`), and generates human-readable **Key Risk Drivers** and **Recommended Retention Actions**.
-- **`predict_batch`**: Scores a full customer DataFrame and appends `churn_probability`, `churn_prediction`, and `risk_tier`.
+> **Why Class-Weighted XGBoost?** It achieved the highest CV ROC-AUC (`0.8454`) and CV F1 (`0.6399`) without synthetic SMOTE noise, and at threshold `0.57` identifies **269 of 374** test-set churners (`71.93%` recall).
 
-### 5. Interactive Streamlit Dashboard (`app.py`)
-- **Sidebar**: Adjust the churn decision threshold (`0.10`–`0.90`, defaulting to the tuned `0.57`) and view winning model test metrics.
-- **Tab 1 — Single Customer Predictor**: Interactive customer profile inputs, Plotly churn probability gauge with threshold marker, risk classification badge, key risk drivers, and tailored retention recommendations.
-- **Tab 2 — Batch CSV Scoring**: Downloadable 25-row sample CSV template, CSV uploader, summary KPIs, Plotly risk-tier distribution chart, churner filter, and scored CSV export.
-- **Tab 3 — Model & Data Insights**: Interactive CV leaderboard, Plotly top feature importances bar chart, and saved evaluation figures (`roc_pr_curves.png`, `confusion_matrix.png`, `eda_churn_overview.png`).
+| ROC & Precision-Recall Curves | Test Set Confusion Matrix |
+| :---: | :---: |
+| ![ROC and PR Curves](reports/figures/roc_pr_curves.png) | ![Confusion Matrix](reports/figures/confusion_matrix.png) |
+
+---
+
+## Key Churn Drivers & Business Recommendations
+
+![Top Churn Drivers](reports/figures/feature_importance.png)
+
+1. **Contract Commitment (`contract_months`: `0.1869`, `Contract_Month-to-month`: `0.1185`)** — Month-to-month users are the single strongest churn signal. *Action:* Offer targeted 1-year/2-year upgrade incentives.
+2. **Fiber Optic Service (`has_fiber`: `0.0833`, `InternetService_Fiber optic`: `0.0826`)** — Fiber subscribers show elevated churn sensitivity. *Action:* Audit service reliability and offer bundle credits.
+3. **Lack of Protection/Support (`OnlineSecurity_No`: `0.0496`, `TechSupport_No`: `0.0394`)** — Customers without security or tech support churn more frequently. *Action:* Provide complimentary 3-month security & priority support trials.
+4. **Payment Friction & Early Tenure (`PaymentMethod_Electronic check`: `0.0272`, `is_new_customer`: `0.0253`)** — *Action:* Incentivize autopay enrollment and run structured 90-day onboarding check-ins.
+
+---
+
+## Interactive Streamlit Application
+
+Launch `app.py` for a 3-tab decision-support interface:
+- **Single Customer Predictor**: Interactive profile controls, adjustable decision threshold (`0.10`–`0.90`), Plotly churn probability gauge, risk tier badge, and tailored retention actions.
+- **Batch CSV Scoring**: Downloadable sample CSV template, bulk upload scoring, Plotly risk-tier distribution chart, churner filter, and CSV export.
+- **Model & Data Insights**: Interactive CV leaderboard, normalized feature importances, and evaluation/EDA visualizations.
 
 ---
 
@@ -94,13 +138,14 @@ Five candidate `imblearn` pipelines are evaluated with **5-fold `StratifiedKFold
 ```text
 ├── app.py                              # Streamlit prediction & analytics dashboard
 ├── requirements.txt                    # Python dependencies
+├── .gitignore                          # Excludes .venv, caches, and IDE files
 ├── README.md                           # Project documentation
 ├── src/
 │   ├── __init__.py
 │   ├── data_prep.py                    # Download, cleaning, validation & stratified split
 │   ├── features.py                     # TelcoFeatureEngineer & ColumnTransformer
 │   ├── train.py                        # 5-fold CV benchmarking, threshold tuning & plots
-│   └── predict.py                      # Single/batch inference & retention recommendations
+│   └── predict.py                      # Single/batch inference & retention explanations
 ├── tests/
 │   └── test_pipeline.py                # Unit & integration tests (4/4 passing)
 ├── data/
@@ -116,28 +161,27 @@ Five candidate `imblearn` pipelines are evaluated with **5-fold `StratifiedKFold
 
 ---
 
-## Setup & Usage
+## Quickstart
 
-1. **Create a virtual environment and install dependencies**
-   ```powershell
-   python -m venv .venv
-   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-   ```
+```powershell
+# 1. Create and activate virtual environment
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 
-2. **Train and evaluate models** (downloads the dataset automatically if missing)
-   ```powershell
-   .\.venv\Scripts\python.exe -m src.train
-   ```
+# 2. Train, benchmark, and generate evaluation artifacts
+.\.venv\Scripts\python.exe -m src.train
 
-3. **Run the automated test suite**
-   ```powershell
-   .\.venv\Scripts\python.exe -m pytest -v
-   ```
+# 3. Run automated tests
+.\.venv\Scripts\python.exe -m pytest -v
 
-4. **Launch the Streamlit dashboard**
-   ```powershell
-   .\.venv\Scripts\python.exe -m streamlit run app.py
-   ```
-   Then open **http://localhost:8501** in your browser.
-#   C u s t o m e r - C h u r n - P r e d i c t i o n - P r o j e c t -  
- 
+# 4. Launch Streamlit dashboard (http://localhost:8501)
+.\.venv\Scripts\python.exe -m streamlit run app.py
+```
+
+---
+
+## Future Enhancements
+
+- Add **SHAP** per-customer waterfall explanations alongside global feature importances.
+- Expose a **FastAPI** `/predict` REST endpoint with Pydantic schema validation and **Docker** packaging.
+- Track experiments and model versions with **MLflow** and add data-drift monitoring on incoming batch CSVs.
