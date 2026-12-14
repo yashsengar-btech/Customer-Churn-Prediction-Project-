@@ -108,16 +108,52 @@ def main() -> None:
 
         with col1:
             st.markdown("**Demographics**")
-            gender = st.selectbox("Gender", ["Female", "Male"])
-            senior = st.selectbox("Senior Citizen", ["No", "Yes"])
-            partner = st.selectbox("Partner", ["Yes", "No"])
-            dependents = st.selectbox("Dependents", ["No", "Yes"])
+            gender = st.selectbox(
+                "Gender",
+                ["Female", "Male"],
+                index=None,
+                placeholder="Select Gender",
+                filter_mode=None,
+            )
+            senior = st.selectbox(
+                "Senior Citizen",
+                ["No", "Yes"],
+                index=None,
+                placeholder="Select Senior Citizen",
+                filter_mode=None,
+            )
+            partner = st.selectbox(
+                "Partner",
+                ["Yes", "No"],
+                index=None,
+                placeholder="Select Partner",
+                filter_mode=None,
+            )
+            dependents = st.selectbox(
+                "Dependents",
+                ["No", "Yes"],
+                index=None,
+                placeholder="Select Dependents",
+                filter_mode=None,
+            )
             tenure = st.slider("Tenure (Months)", min_value=0, max_value=72, value=6)
 
         with col2:
             st.markdown("**Contract & Billing**")
-            contract = st.selectbox("Contract Type", ["Month-to-month", "One year", "Two year"])
-            paperless = st.selectbox("Paperless Billing", ["Yes", "No"])
+            contract = st.selectbox(
+                "Contract Type",
+                ["Month-to-month", "One year", "Two year"],
+                index=None,
+                placeholder="Select Contract Type",
+                filter_mode=None,
+            )
+            paperless = st.selectbox(
+                "Paperless Billing",
+                ["Yes", "No"],
+                index=None,
+                placeholder="Select Paperless Billing",
+                filter_mode=None,
+            )
             payment_method = st.selectbox(
                 "Payment Method",
                 [
@@ -126,6 +162,9 @@ def main() -> None:
                     "Bank transfer (automatic)",
                     "Credit card (automatic)",
                 ],
+                index=None,
+                placeholder="Select Payment Method",
+                filter_mode=None,
             )
             monthly_charges = st.number_input(
                 "Monthly Charges ($)", min_value=15.0, max_value=150.0, value=79.50, step=0.5
@@ -137,68 +176,157 @@ def main() -> None:
 
         with col3:
             st.markdown("**Subscribed Services**")
-            phone_service = st.selectbox("Phone Service", ["Yes", "No"])
-            multiple_lines_opts = ["No", "Yes"] if phone_service == "Yes" else ["No phone service"]
-            multiple_lines = st.selectbox("Multiple Lines", multiple_lines_opts)
+            phone_service = st.selectbox(
+                "Phone Service",
+                ["Yes", "No"],
+                index=None,
+                placeholder="Select Phone Service",
+                filter_mode=None,
+            )
+            if phone_service == "No":
+                multiple_lines_opts = ["No phone service"]
+                multiple_lines_idx = 0
+            else:
+                multiple_lines_opts = ["No", "Yes"]
+                multiple_lines_idx = None
+            multiple_lines = st.selectbox(
+                "Multiple Lines",
+                multiple_lines_opts,
+                index=multiple_lines_idx,
+                placeholder="Select Multiple Lines",
+                filter_mode=None,
+            )
 
-            internet_service = st.selectbox("Internet Service", ["Fiber optic", "DSL", "No"])
+            internet_service = st.selectbox(
+                "Internet Service",
+                ["Fiber optic", "DSL", "No"],
+                index=None,
+                placeholder="Select Internet Service",
+                filter_mode=None,
+            )
             if internet_service == "No":
                 internet_opts = ["No internet service"]
+                internet_idx = 0
             else:
                 internet_opts = ["No", "Yes"]
+                internet_idx = None
 
-            online_security = st.selectbox("Online Security", internet_opts)
-            online_backup = st.selectbox("Online Backup", internet_opts)
-            device_protection = st.selectbox("Device Protection", internet_opts)
-            tech_support = st.selectbox("Tech Support", internet_opts)
-            streaming_tv = st.selectbox("Streaming TV", internet_opts)
-            streaming_movies = st.selectbox("Streaming Movies", internet_opts)
+            online_security = st.selectbox(
+                "Online Security",
+                internet_opts,
+                index=internet_idx,
+                placeholder="Select Online Security",
+                filter_mode=None,
+            )
+            online_backup = st.selectbox(
+                "Online Backup",
+                internet_opts,
+                index=internet_idx,
+                placeholder="Select Online Backup",
+                filter_mode=None,
+            )
+            device_protection = st.selectbox(
+                "Device Protection",
+                internet_opts,
+                index=internet_idx,
+                placeholder="Select Device Protection",
+                filter_mode=None,
+            )
+            tech_support = st.selectbox(
+                "Tech Support",
+                internet_opts,
+                index=internet_idx,
+                placeholder="Select Tech Support",
+                filter_mode=None,
+            )
+            streaming_tv = st.selectbox(
+                "Streaming TV",
+                internet_opts,
+                index=internet_idx,
+                placeholder="Select Streaming TV",
+                filter_mode=None,
+            )
+            streaming_movies = st.selectbox(
+                "Streaming Movies",
+                internet_opts,
+                index=internet_idx,
+                placeholder="Select Streaming Movies",
+                filter_mode=None,
+            )
 
-        customer_payload: Dict[str, Any] = {
-            "gender": gender,
-            "SeniorCitizen": 1 if senior == "Yes" else 0,
-            "Partner": partner,
-            "Dependents": dependents,
-            "tenure": tenure,
-            "PhoneService": phone_service,
-            "MultipleLines": multiple_lines,
-            "InternetService": internet_service,
-            "OnlineSecurity": online_security,
-            "OnlineBackup": online_backup,
-            "DeviceProtection": device_protection,
-            "TechSupport": tech_support,
-            "StreamingTV": streaming_tv,
-            "StreamingMovies": streaming_movies,
-            "Contract": contract,
-            "PaperlessBilling": paperless,
-            "PaymentMethod": payment_method,
-            "MonthlyCharges": monthly_charges,
-            "TotalCharges": total_charges,
-        }
+        submit_clicked = st.button("Submit & Predict Churn", type="primary", use_container_width=True)
 
-        result = predict_single(customer_payload, pipeline, threshold=threshold)
+        if submit_clicked:
+            required_selections = {
+                "Gender": gender,
+                "Senior Citizen": senior,
+                "Partner": partner,
+                "Dependents": dependents,
+                "Contract Type": contract,
+                "Paperless Billing": paperless,
+                "Payment Method": payment_method,
+                "Phone Service": phone_service,
+                "Multiple Lines": multiple_lines,
+                "Internet Service": internet_service,
+                "Online Security": online_security,
+                "Online Backup": online_backup,
+                "Device Protection": device_protection,
+                "Tech Support": tech_support,
+                "Streaming TV": streaming_tv,
+                "Streaming Movies": streaming_movies,
+            }
+            missing_fields = [label for label, value in required_selections.items() if value is None]
+            if missing_fields:
+                st.warning(f"Please select an option for: {', '.join(missing_fields)}")
+            else:
+                st.session_state["submitted_customer"] = {
+                    "gender": gender,
+                    "SeniorCitizen": 1 if senior == "Yes" else 0,
+                    "Partner": partner,
+                    "Dependents": dependents,
+                    "tenure": tenure,
+                    "PhoneService": phone_service,
+                    "MultipleLines": multiple_lines,
+                    "InternetService": internet_service,
+                    "OnlineSecurity": online_security,
+                    "OnlineBackup": online_backup,
+                    "DeviceProtection": device_protection,
+                    "TechSupport": tech_support,
+                    "StreamingTV": streaming_tv,
+                    "StreamingMovies": streaming_movies,
+                    "Contract": contract,
+                    "PaperlessBilling": paperless,
+                    "PaymentMethod": payment_method,
+                    "MonthlyCharges": monthly_charges,
+                    "TotalCharges": total_charges,
+                }
 
         st.divider()
-        res_col1, res_col2 = st.columns([1, 1.4])
-        with res_col1:
-            st.plotly_chart(build_gauge(result["churn_probability"], threshold), use_container_width=True)
-            tier = result["risk_tier"]
-            status_label = "Will Churn" if result["churn_prediction"] == 1 else "Likely to Retain"
-            if tier == "High Risk":
-                st.error(f"**Classification:** {status_label} ({tier})")
-            elif tier == "Medium Risk":
-                st.warning(f"**Classification:** {status_label} ({tier})")
-            else:
-                st.success(f"**Classification:** {status_label} ({tier})")
+        if "submitted_customer" not in st.session_state:
+            st.info("Fill in the customer profile above and click **Submit & Predict Churn** to process the data and view results.")
+        else:
+            result = predict_single(st.session_state["submitted_customer"], pipeline, threshold=threshold)
 
-        with res_col2:
-            st.markdown("### Key Risk Drivers")
-            for driver in result["risk_drivers"]:
-                st.markdown(f"- {driver}")
+            res_col1, res_col2 = st.columns([1, 1.4])
+            with res_col1:
+                st.plotly_chart(build_gauge(result["churn_probability"], threshold), use_container_width=True)
+                tier = result["risk_tier"]
+                status_label = "Will Churn" if result["churn_prediction"] == 1 else "Likely to Retain"
+                if tier == "High Risk":
+                    st.error(f"**Classification:** {status_label} ({tier})")
+                elif tier == "Medium Risk":
+                    st.warning(f"**Classification:** {status_label} ({tier})")
+                else:
+                    st.success(f"**Classification:** {status_label} ({tier})")
 
-            st.markdown("### Recommended Retention Actions")
-            for action in result["recommended_actions"]:
-                st.markdown(f"- {action}")
+            with res_col2:
+                st.markdown("### Key Risk Drivers")
+                for driver in result["risk_drivers"]:
+                    st.markdown(f"- {driver}")
+
+                st.markdown("### Recommended Retention Actions")
+                for action in result["recommended_actions"]:
+                    st.markdown(f"- {action}")
 
     # ------------------------------------------------------------------
     # Tab 2: Batch CSV Scoring

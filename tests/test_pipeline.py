@@ -24,24 +24,24 @@ def _make_sample_df(n_rows: int = 40) -> pd.DataFrame:
 
     df = pd.DataFrame(
         {
-            "customerID": [f"CUST-{i:04d}" for i in range(n_rows)],
-            "gender": rng.choice(["Male", "Female"], size=n_rows),
+       "customerID": [f"CUST-{i:04d}" for i in range(n_rows)],
+            "gender": rng.choice(["select","Male", "Female","others"], size=n_rows),
             "SeniorCitizen": rng.choice([0, 1], size=n_rows),
-            "Partner": rng.choice(["Yes", "No"], size=n_rows),
-            "Dependents": rng.choice(["Yes", "No"], size=n_rows),
+            "Partner": rng.choice(["select","Yes", "No"], size=n_rows),
+            "Dependents": rng.choice(["select","Yes", "No"], size=n_rows),
             "tenure": tenure,
-            "PhoneService": rng.choice(["Yes", "No"], size=n_rows),
-            "MultipleLines": rng.choice(["Yes", "No", "No phone service"], size=n_rows),
+            "PhoneService": rng.choice(["select","Yes", "No"], size=n_rows),
+            "MultipleLines": rng.choice(["select","Yes", "No", "No phone service"], size=n_rows),
             "InternetService": internet,
-            "OnlineSecurity": rng.choice(["Yes", "No", "No internet service"], size=n_rows),
-            "OnlineBackup": rng.choice(["Yes", "No", "No internet service"], size=n_rows),
-            "DeviceProtection": rng.choice(["Yes", "No", "No internet service"], size=n_rows),
-            "TechSupport": rng.choice(["Yes", "No", "No internet service"], size=n_rows),
-            "StreamingTV": rng.choice(["Yes", "No", "No internet service"], size=n_rows),
-            "StreamingMovies": rng.choice(["Yes", "No", "No internet service"], size=n_rows),
+            "OnlineSecurity": rng.choice(["select","Yes", "No", "No internet service"], size=n_rows),
+            "OnlineBackup": rng.choice(["select","Yes", "No", "No internet service"], size=n_rows),
+            "DeviceProtection": rng.choice(["select","Yes", "No", "No internet service"], size=n_rows),
+            "TechSupport": rng.choice(["select","Yes", "No", "No internet service"], size=n_rows),
+            "StreamingTV": rng.choice(["select","Yes", "No", "No internet service"], size=n_rows),
+            "StreamingMovies": rng.choice(["select","Yes", "No", "No internet service"], size=n_rows),
             "Contract": contracts,
-            "PaperlessBilling": rng.choice(["Yes", "No"], size=n_rows),
-            "PaymentMethod": rng.choice(
+            "PaperlessBilling": rng.choice(["select","Yes", "No"], size=n_rows),
+                 "PaymentMethod": rng.choice(
                 [
                     "Electronic check",
                     "Mailed check",
