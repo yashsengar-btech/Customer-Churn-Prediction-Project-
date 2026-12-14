@@ -13,9 +13,10 @@ import numpy as np
 import pandas as pd
 from imblearn.over_sampling import SMOTE
 from imblearn.pipeline import Pipeline as ImbPipeline
-from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier, VotingClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
+    accuracy_score,
     auc,
     average_precision_score,
     confusion_matrix,
@@ -41,66 +42,114 @@ logger = logging.getLogger(__name__)
 
 def build_candidate_pipelines(random_state: int = 42, scale_pos_weight: float = 2.77) -> Dict[str, ImbPipeline]:
     """Create candidate ML pipelines with leak-free preprocessing inside CV folds."""
+    lr_clf = LogisticRegression(max_iter=1500, C=0.2, random_state=random_state)
+    xgb_reg_clf = XGBClassifier(
+        n_estimators=300,
+        learning_rate=0.03,
+        max_depth=3,
+        min_child_weight=5,
+        reg_lambda=2.0,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        eval_metric="logloss",
+        random_state=random_state,
+        n_jobs=-1,
+    )
+    hgb_reg_clf = HistGradientBoostingClassifier(
+        max_iter=250,
+        learning_rate=0.04,
+        max_depth=3,
+        min_samples_leaf=30,
+        l2_regularization=1.0,
+        random_state=random_state,
+    )
+
     candidates: Dict[str, ImbPipeline] = {
+        "Soft Voting Ensemble (LR + XGB + HGB)": ImbPipeline(
+            steps=[
+                ("features", TelcoFeatureEngineer()),
+                ("preprocessor", build_preprocessor()),
+                (
+                    "classifier",
+                    VotingClassifier(
+                        estimators=[
+                            ("lr", LogisticRegression(max_iter=1500, C=0.2, random_state=random_state)),
+                            (
+                                "xgb",
+                                XGBClassifier(
+                                    n_estimators=300,
+                                    learning_rate=0.03,
+                                    max_depth=3,
+                                    min_child_weight=5,
+                                    reg_lambda=2.0,
+                                    subsample=0.8,
+                                    colsample_bytree=0.8,
+                                    eval_metric="logloss",
+                                    random_state=random_state,
+                                    n_jobs=-1,
+                                ),
+                            ),
+                            (
+                                "hgb",
+                                HistGradientBoostingClassifier(
+                                    max_iter=250,
+                                    learning_rate=0.04,
+                                    max_depth=3,
+                                    min_samples_leaf=30,
+                                    l2_regularization=1.0,
+                                    random_state=random_state,
+                                ),
+                            ),
+                        ],
+                        voting="soft",
+                        weights=[1, 2, 1],
+                    ),
+                ),
+            ]
+        ),
+        "Logistic Regression (Regularized)": ImbPipeline(
+            steps=[
+                ("features", TelcoFeatureEngineer()),
+                ("preprocessor", build_preprocessor()),
+                ("classifier", lr_clf),
+            ]
+        ),
+        "XGBoost (Regularized)": ImbPipeline(
+            steps=[
+                ("features", TelcoFeatureEngineer()),
+                ("preprocessor", build_preprocessor()),
+                ("classifier", xgb_reg_clf),
+            ]
+        ),
+        "HistGradientBoosting (Regularized)": ImbPipeline(
+            steps=[
+                ("features", TelcoFeatureEngineer()),
+                ("preprocessor", build_preprocessor()),
+                ("classifier", hgb_reg_clf),
+            ]
+        ),
+        "Random Forest (Regularized)": ImbPipeline(
+            steps=[
+                ("features", TelcoFeatureEngineer()),
+                ("preprocessor", build_preprocessor()),
+                (
+                    "classifier",
+                    RandomForestClassifier(
+                        n_estimators=400,
+                        max_depth=8,
+                        min_samples_leaf=8,
+                        random_state=random_state,
+                        n_jobs=-1,
+                    ),
+                ),
+            ]
+        ),
         "Logistic Regression + SMOTE": ImbPipeline(
             steps=[
                 ("features", TelcoFeatureEngineer()),
                 ("preprocessor", build_preprocessor()),
                 ("smote", SMOTE(random_state=random_state)),
                 ("classifier", LogisticRegression(max_iter=1000, C=0.5, random_state=random_state)),
-            ]
-        ),
-        "Random Forest + SMOTE": ImbPipeline(
-            steps=[
-                ("features", TelcoFeatureEngineer()),
-                ("preprocessor", build_preprocessor()),
-                ("smote", SMOTE(random_state=random_state)),
-                (
-                    "classifier",
-                    RandomForestClassifier(
-                        n_estimators=300,
-                        max_depth=10,
-                        min_samples_leaf=5,
-                        random_state=random_state,
-                        n_jobs=-1,
-                    ),
-                ),
-            ]
-        ),
-        "HistGradientBoosting (Balanced)": ImbPipeline(
-            steps=[
-                ("features", TelcoFeatureEngineer()),
-                ("preprocessor", build_preprocessor()),
-                (
-                    "classifier",
-                    HistGradientBoostingClassifier(
-                        max_iter=250,
-                        learning_rate=0.05,
-                        max_depth=5,
-                        class_weight="balanced",
-                        random_state=random_state,
-                    ),
-                ),
-            ]
-        ),
-        "XGBoost + SMOTE": ImbPipeline(
-            steps=[
-                ("features", TelcoFeatureEngineer()),
-                ("preprocessor", build_preprocessor()),
-                ("smote", SMOTE(random_state=random_state)),
-                (
-                    "classifier",
-                    XGBClassifier(
-                        n_estimators=250,
-                        learning_rate=0.05,
-                        max_depth=4,
-                        subsample=0.85,
-                        colsample_bytree=0.85,
-                        eval_metric="logloss",
-                        random_state=random_state,
-                        n_jobs=-1,
-                    ),
-                ),
             ]
         ),
         "XGBoost (Class Weighted)": ImbPipeline(
@@ -128,17 +177,23 @@ def build_candidate_pipelines(random_state: int = 42, scale_pos_weight: float = 
 
 
 def find_optimal_threshold(y_true: np.ndarray, y_proba: np.ndarray) -> Tuple[float, float]:
-    """Find probability threshold maximizing F1 score on out-of-fold predictions."""
-    thresholds = np.linspace(0.20, 0.80, 61)
+    """Find probability threshold maximizing accuracy (with recall >= 0.45) on OOF predictions."""
+    thresholds = np.linspace(0.30, 0.70, 81)
     best_thresh = 0.50
-    best_f1 = -1.0
+    best_acc = -1.0
     for thresh in thresholds:
         preds = (y_proba >= thresh).astype(int)
-        score = f1_score(y_true, preds, zero_division=0)
-        if score > best_f1:
-            best_f1 = score
+        rec = recall_score(y_true, preds, zero_division=0)
+        if rec < 0.45:
+            continue
+        acc = accuracy_score(y_true, preds)
+        if acc > best_acc:
+            best_acc = acc
             best_thresh = float(thresh)
-    return round(best_thresh, 2), float(best_f1)
+
+    if best_acc < 0:
+        best_acc = float(accuracy_score(y_true, (y_proba >= 0.50).astype(int)))
+    return round(best_thresh, 2), float(best_acc)
 
 
 def compute_metrics(y_true: np.ndarray, y_proba: np.ndarray, threshold: float = 0.5) -> Dict[str, Any]:
@@ -167,6 +222,21 @@ def extract_feature_importances(pipeline: ImbPipeline, top_n: int = 15) -> List[
         raw_scores = np.asarray(classifier.feature_importances_, dtype=float)
     elif hasattr(classifier, "coef_"):
         raw_scores = np.abs(np.asarray(classifier.coef_, dtype=float).ravel())
+    elif hasattr(classifier, "estimators_"):
+        sub_scores = []
+        for est in classifier.estimators_:
+            if hasattr(est, "feature_importances_"):
+                arr = np.asarray(est.feature_importances_, dtype=float)
+            elif hasattr(est, "coef_"):
+                arr = np.abs(np.asarray(est.coef_, dtype=float).ravel())
+            else:
+                continue
+            s = arr.sum()
+            if s > 0:
+                sub_scores.append(arr / s)
+        if not sub_scores:
+            return []
+        raw_scores = np.mean(sub_scores, axis=0)
     else:
         return []
 
@@ -320,14 +390,14 @@ def train_and_evaluate(
         entry = {"model": name, **cv_metrics}
         leaderboard.append(entry)
 
-        if cv_metrics["roc_auc"] > best_score:
-            best_score = cv_metrics["roc_auc"]
+        if (cv_metrics["accuracy"], cv_metrics["roc_auc"]) > (best_score, 0.0) and cv_metrics["accuracy"] > best_score:
+            best_score = cv_metrics["accuracy"]
             best_name = name
             best_threshold = opt_thresh
             best_pipeline = pipeline
 
     assert best_pipeline is not None
-    leaderboard.sort(key=lambda row: (row["roc_auc"], row["pr_auc"]), reverse=True)
+    leaderboard.sort(key=lambda row: (row["accuracy"], row["roc_auc"]), reverse=True)
 
     logger.info("Fitting winning model '%s' on full training set...", best_name)
     best_pipeline.fit(X_train, y_train)

@@ -39,6 +39,11 @@ NUMERIC_FEATURES: List[str] = [
     "avg_monthly_spend",
     "charge_growth_ratio",
     "family_ties",
+    "tenure_x_contract",
+    "charges_per_service",
+    "fiber_no_security",
+    "electronic_check_monthly",
+    "monthly_to_total_ratio",
 ]
 
 CATEGORICAL_FEATURES: List[str] = [
@@ -109,6 +114,21 @@ class TelcoFeatureEngineer(BaseEstimator, TransformerMixin):
         df["family_ties"] = (
             (df["Partner"].astype(str) == "Yes").astype(int)
             + (df["Dependents"].astype(str) == "Yes").astype(int)
+        )
+
+        # High-signal interaction features
+        df["tenure_x_contract"] = df["tenure"].to_numpy() * df["contract_months"].to_numpy()
+        df["charges_per_service"] = df["MonthlyCharges"].to_numpy() / np.maximum(
+            df["num_services"].to_numpy(), 1.0
+        )
+        df["fiber_no_security"] = (
+            (df["has_fiber"] == 1) & (df["has_security_or_support"] == 0)
+        ).astype(int)
+        df["electronic_check_monthly"] = (
+            (df["is_electronic_check"] == 1) & (df["Contract"].astype(str) == "Month-to-month")
+        ).astype(int)
+        df["monthly_to_total_ratio"] = df["MonthlyCharges"].to_numpy() / np.maximum(
+            df["TotalCharges"].to_numpy(), 1.0
         )
 
         # Categorical tenure bucket
